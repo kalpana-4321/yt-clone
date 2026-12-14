@@ -1,65 +1,71 @@
-import React, { useEffect, useState } from "react";
-import { searchVideo } from "../utils/rapidapi"; // or serchVideo from your utils
+import { useEffect, useState } from "react";
+import { searchVideo } from "../utils/rapidapi";
 import { useParams, Link } from "react-router-dom";
-import { formatPublishedDate } from "./Videos";
-import { formatDuration } from "./Videos";
-import { formatViews } from "./PlayingVideo";
+import {
+  formatDuration,
+  formatPublishedDate,
+  formatViews,
+} from "../utils/formatters";
+import { useAuth } from "../context/AuthContext";
 
 const Search = () => {
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(false);
   const { searchQuery } = useParams();
-
-  const fetchSearch = async () => {
-    setLoading(true);
-    const data = await searchVideo(searchQuery);
-    setVideos(data || []);
-    setLoading(false);
-  };
+  const { sidebarOpen } = useAuth();
 
   useEffect(() => {
+    let active = true;
+    const fetchSearch = async () => {
+      setLoading(true);
+      const decodedQuery = decodeURIComponent(searchQuery || "");
+      const data = await searchVideo(decodedQuery);
+      if (active) {
+        setVideos(data || []);
+        setLoading(false);
+      }
+    };
+
     if (searchQuery) {
       fetchSearch();
     }
-  }, [searchQuery]); // Re-run search if URL param changes
+
+    return () => {
+      active = false;
+    };
+  }, [searchQuery]);
 
   return (
-    <div className="min-h-screen ml-[15%] pt-[50px]  text-black">
-      {/* Header Info */}
-      {/* <div className="max-w-6xl mx-auto mb-6">
-        <h1 className="text-xl md:text-2xl font-bold">
-          Search results for: <span className="text-red-500">"{searchQuery}"</span>
-        </h1>
-      </div> */}
-
-      <div className="max-w-6xl mx-auto flex flex-col gap-6">
+    <main
+      className={`min-h-screen bg-white pt-16 pb-mobile-nav md:pb-8 px-3 sm:px-6 transition-all duration-200 ${
+        sidebarOpen ? "md:ml-60" : "md:ml-[72px]"
+      }`}
+    >
+      <div className="mx-auto flex max-w-5xl flex-col gap-4 py-2">
         {/* Loading Skeleton */}
         {loading &&
           Array.from({ length: 6 }).map((_, index) => (
             <div
               key={index}
-              className="flex flex-col md:flex-row gap-4 animate-pulse"
+              className="flex flex-col gap-3 md:flex-row md:gap-4 animate-pulse"
             >
-              {/* Thumbnail Skeleton */}
-              <div className="w-full md:w-80 h-48  rounded-xl flex-shrink-0" />
-
-              {/* Details Skeleton */}
-              <div className="flex-1 space-y-3 py-2">
-                <div className="h-5 bg-gray-800 rounded w-3/4" />
-                <div className="h-4 bg-gray-800 rounded w-1/2" />
-                <div className="h-4 bg-gray-800 rounded w-1/4" />
-                <div className="h-3 bg-gray-800 rounded w-full mt-4" />
+              <div className="aspect-video w-full flex-shrink-0 rounded-xl bg-zinc-200 md:w-80 lg:w-96" />
+              <div className="flex-1 space-y-2.5 py-1">
+                <div className="h-5 w-3/4 rounded bg-zinc-200" />
+                <div className="h-4 w-1/2 rounded bg-zinc-200" />
+                <div className="h-4 w-1/3 rounded bg-zinc-200" />
+                <div className="hidden h-3 w-full rounded bg-zinc-200 md:block mt-3" />
               </div>
             </div>
           ))}
 
         {/* Empty State */}
         {!loading && videos.length === 0 && (
-          <div className="text-center py-20">
-            <h2 className="text-xl text-gray-400 font-medium">
-              No results found for "{searchQuery}".
+          <div className="py-20 text-center">
+            <h2 className="text-lg font-medium text-yt-black">
+              No results found for &ldquo;{decodeURIComponent(searchQuery || "")}&rdquo;
             </h2>
-            <p className="text-gray-500 mt-2">
+            <p className="mt-1.5 text-sm text-yt-muted">
               Try searching with different keywords.
             </p>
           </div>
@@ -68,69 +74,83 @@ const Search = () => {
         {/* Video Results List */}
         {!loading &&
           videos.map((video) => (
-            <Link
-              to={`/video/${video.id}`}
+            <div
               key={video.id}
-              className="flex flex-col md:flex-row gap-4 group  p-2 rounded-xl transition duration-200"
+              className="group flex flex-col gap-3 rounded-xl p-1.5 -mx-1.5 transition-colors hover:bg-zinc-100/70 md:flex-row md:gap-4"
             >
               {/* Thumbnail Container */}
-              <div className="relative w-full md:w-[28rem] h-[17rem] flex-shrink-0 overflow-hidden rounded-xl ">
+              <Link
+                to={`/video/${video.id}`}
+                className="relative aspect-video w-full flex-shrink-0 overflow-hidden rounded-xl bg-zinc-100 md:w-80 lg:w-96"
+              >
                 <img
                   src={video.thumbnail}
                   alt={video.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                   loading="lazy"
                 />
-                <span className="absolute bottom-2 right-2 rounded bg-black px-2 py-1 text-xs font-semibold text-white">
-                  {formatDuration(video?.duration)}
-                </span>
-              </div>
+                {video.duration && (
+                  <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-xs font-semibold text-white">
+                    {formatDuration(video.duration)}
+                  </span>
+                )}
+              </Link>
 
               {/* Video Info */}
-              <div className="flex flex-col justify-start flex-1 py-1">
-                <h2 className="text-lg md:text-xl font-sans line-clamp-2   transition">
-                  {video.title}
-                </h2>
+              <div className="flex flex-1 flex-col justify-start min-w-0 py-0.5">
+                <Link to={`/video/${video.id}`}>
+                  <h2 className="line-clamp-2 text-base font-semibold leading-snug text-yt-black md:text-lg">
+                    {video.title}
+                  </h2>
+                </Link>
 
-                <div className="text-xs text-gray-600 mt-2 flex flex-col-reverse gap-2">
-                  {/* Channel Avatar + Title Row */}
-                  <div className="flex items-center gap-2 my-1">
-                    {video.channelThumbnail ? (
-                      <img
-                        src={video.channelThumbnail}
-                        alt={video.channelTitle}
-                        className="h-6 w-6 rounded-full object-cover flex-shrink-0"
-                      />
-                    ) : (
-                      <div className="h-6 w-6 rounded-full bg-gray-300 flex-shrink-0" />
-                    )}
-                    <span className="font-medium text-gray-700 hover:text-black transition">
-                      {video.channelTitle}
-                    </span>
-                  </div>
-
-                  {/* Views & Formatted Date Meta Row */}
-                  <div className="flex items-center gap-1 text-gray-500 font-normal">
-                    <span>{formatViews(video?.viewCount)} views</span>
-                    {video.uploadedDate && (
-                      <>
-                        <span>•</span>
-                        <span>{formatPublishedDate(video.uploadedDate)}</span>
-                      </>
-                    )}
-                  </div>
+                <div className="mt-1 flex items-center gap-1 text-xs text-yt-muted">
+                  <span>{formatViews(video.viewCount)} views</span>
+                  {video.uploadedDate && (
+                    <>
+                      <span>•</span>
+                      <span>{formatPublishedDate(video.uploadedDate)}</span>
+                    </>
+                  )}
                 </div>
 
+                {/* Channel Avatar + Title Row */}
+                <Link
+                  to={
+                    video.channelId
+                      ? `/channel/${video.channelId}`
+                      : `/video/${video.id}`
+                  }
+                  className="my-2 inline-flex w-fit items-center gap-2 group/channel"
+                >
+                  {video.channelThumbnail ? (
+                    <img
+                      src={video.channelThumbnail}
+                      alt={video.channelTitle}
+                      className="h-6 w-6 flex-shrink-0 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-zinc-200 text-[11px] font-semibold text-zinc-600">
+                      {video.channelTitle?.[0]?.toUpperCase() || "Y"}
+                    </div>
+                  )}
+                  <span className="truncate text-xs font-medium text-yt-muted group-hover/channel:text-yt-black">
+                    {video.channelTitle}
+                  </span>
+                </Link>
+
                 {video.description && (
-                  <p className="text-sm text-black mt-3 line-clamp-3 hidden md:block">
-                    {video.description}
-                  </p>
+                  <Link to={`/video/${video.id}`}>
+                    <p className="mt-1 hidden line-clamp-2 text-xs text-yt-muted md:block">
+                      {video.description}
+                    </p>
+                  </Link>
                 )}
               </div>
-            </Link>
+            </div>
           ))}
       </div>
-    </div>
+    </main>
   );
 };
 

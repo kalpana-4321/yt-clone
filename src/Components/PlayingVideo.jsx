@@ -1,144 +1,258 @@
-import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { fetchData } from "../utils/rapidapi";
+import { useEffect, useState } from "react";
+import { useParams, Link } from "react-router-dom";
 import ReactPlayer from "react-player";
-import { AiOutlineLike } from "react-icons/ai";
+import {
+  AiOutlineLike,
+  AiFillLike,
+  AiOutlineDislike,
+  AiOutlineShareAlt,
+  AiOutlineCheck,
+} from "react-icons/ai";
+import { fetchData } from "../utils/rapidapi";
+import {
+  formatExactDate,
+  formatPublishedDate,
+  formatViews,
+} from "../utils/formatters";
 import SuggestedVideo from "./SuggestedVideo";
-import { formatPublishedDate } from "./Videos";
 import CommentSection from "./CommentSection";
 
-const PlayingVideo = () => {
+const PlayingVideoView = ({ id }) => {
   const [video, setVideo] = useState(null);
-  const [showFullDescription, setShowFullDescription] = useState(false);
-  const { id } = useParams();
-  const [videoId, setVideoId] = useState(``);
   const [channelDetails, setChannelDetails] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [showFullDescription, setShowFullDescription] = useState(false);
+  const [liked, setLiked] = useState(false);
+  const [subscribed, setSubscribed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(true);
 
   useEffect(() => {
-    fetchVideoDetails();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    let active = true;
+    const fetchVideoDetails = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        const res = await fetchData(id);
+        if (!active) return;
+        setVideo(res.data.items[0]);
+        setChannelDetails(res.channelDetails);
+      } catch (err) {
+        if (!active) return;
+        setError(err?.message || "Failed to load video.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    if (id) {
+      fetchVideoDetails();
+    }
+
+    return () => {
+      active = false;
+    };
   }, [id]);
 
-  const fetchVideoDetails = () => {
-    fetchData(`${id}`).then((res) => {
-      console.log(res);
-
-      const video = res.data.items[0];
-      setVideo(video);
-      setVideoId(video.id);
-      setChannelDetails(res.channelDeatils);
-    });
+  const handleShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard API unavailable
+    }
   };
 
-  
+  const baseLikes = Number(video?.statistics?.likeCount || 0);
+  const displayLikes = liked ? baseLikes + 1 : baseLikes;
 
   return (
-    <div className="flex justify-center flex-row h-[calc(100%-56px)] pt-16 ml-0 lg:ml-56 bg-white min-h-screen">
-      <div className="w-full max-w-[1280px] flex flex-col lg:flex-row px-4 py-4 gap-6">
-        
+    <main className="min-h-screen bg-white pt-14 pb-mobile-nav md:pb-10">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 lg:flex-row lg:px-6 lg:py-5">
         {/* Main Left Column (Video Player + Metadata + Comments) */}
-        <div className="flex flex-col w-full lg:w-[calc(100%-350px)] xl:w-[calc(100%-400px)]">
-          {/* Video Player Container */}
-          <div className="w-full aspect-video rounded-xl overflow-hidden bg-black shadow-md">
+        <div className="flex w-full flex-col lg:flex-1 lg:min-w-0">
+          {/* Video Player Container (edge-to-edge on mobile, rounded on sm+) */}
+          <div className="aspect-video w-full overflow-hidden bg-black sm:rounded-xl sm:shadow-md">
             <ReactPlayer
-              src={`https://www.youtube.com/watch?v=${videoId || id}`}
+              src={`https://www.youtube.com/watch?v=${id}`}
               height="100%"
               width="100%"
               controls
-              playing={true}
+              playing={isPlaying}
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
               muted={true}
             />
           </div>
 
-          {/* Video Title */}
-          <h1 className="text-xl font-bold mt-4 line-clamp-2 text-slate-900">
-            {video?.snippet.title}
-          </h1>
+          {error ? (
+            <div className="mx-3 mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:mx-0">
+              {error}
+            </div>
+          ) : loading ? (
+            <div className="space-y-3 px-3 pt-4 sm:px-0 animate-pulse">
+              <div className="h-6 w-4/5 rounded bg-zinc-200" />
+              <div className="flex items-center gap-3 pt-1">
+                <div className="h-10 w-10 rounded-full bg-zinc-200" />
+                <div className="h-4 w-36 rounded bg-zinc-200" />
+              </div>
+              <div className="h-24 w-full rounded-xl bg-zinc-200" />
+            </div>
+          ) : (
+            <div className="px-3 sm:px-0">
+              {/* Video Title */}
+              <h1 className="mt-3 text-base font-bold leading-snug text-yt-black sm:mt-4 sm:text-xl">
+                {video?.snippet?.title}
+              </h1>
 
-          {/* Channel Info & Action Buttons Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-3">
-            {/* Channel Info */}
-            <div className="flex items-center gap-3">
-              <img
-                src={
-                  channelDetails?.thumbnails || "https://via.placeholder.com/40"
-                }
-                alt={video?.author?.title}
-                className="w-10 h-10 rounded-full object-cover"
-              />
-              <div className="flex flex-col">
-                <span className="font-semibold text-sm text-slate-900 leading-4">
-                  {video?.snippet.channelTitle}
-                </span>
-                <span className="text-xs text-slate-500 mt-0.5">
-                  {formatViews(channelDetails?.subscriberCount) ||
-                    "428K subscribers"}
+              {/* Channel Info & Action Buttons Bar */}
+              <div className="mt-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                {/* Channel Info + Subscribe */}
+                <div className="flex items-center justify-between gap-3 sm:justify-start">
+                  <Link
+                    to={
+                      video?.snippet?.channelId
+                        ? `/channel/${video.snippet.channelId}`
+                        : "#"
+                    }
+                    className="flex items-center gap-3 min-w-0 group"
+                  >
+                    {channelDetails?.thumbnails ? (
+                      <img
+                        src={channelDetails.thumbnails}
+                        alt={video?.snippet?.channelTitle || "Channel"}
+                        className="h-10 w-10 flex-shrink-0 rounded-full object-cover bg-zinc-200"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-zinc-200 text-sm font-semibold text-zinc-600">
+                        {video?.snippet?.channelTitle?.[0]?.toUpperCase() || "Y"}
+                      </div>
+                    )}
+                    <div className="flex flex-col min-w-0">
+                      <span className="truncate text-sm font-semibold text-yt-black group-hover:underline">
+                        {video?.snippet?.channelTitle}
+                      </span>
+                      <span className="text-xs text-yt-muted">
+                        {formatViews(channelDetails?.subscriberCount)} subscribers
+                      </span>
+                    </div>
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => setSubscribed((prev) => !prev)}
+                    className={`flex-shrink-0 rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+                      subscribed
+                        ? "bg-yt-surface text-yt-black hover:bg-yt-hover"
+                        : "bg-yt-black text-white hover:bg-zinc-800"
+                    }`}
+                  >
+                    {subscribed ? "Subscribed" : "Subscribe"}
+                  </button>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
+                  <div className="flex items-center rounded-full bg-yt-surface text-sm font-medium text-yt-black">
+                    <button
+                      type="button"
+                      onClick={() => setLiked((prev) => !prev)}
+                      className="flex items-center gap-1.5 rounded-l-full px-3.5 py-2 transition-colors hover:bg-yt-hover"
+                    >
+                      {liked ? (
+                        <AiFillLike className="text-lg text-yt-black" />
+                      ) : (
+                        <AiOutlineLike className="text-lg" />
+                      )}
+                      <span className="text-xs sm:text-sm font-semibold">
+                        {formatViews(displayLikes)}
+                      </span>
+                    </button>
+                    <div className="h-5 w-px bg-zinc-300" />
+                    <button
+                      type="button"
+                      aria-label="Dislike"
+                      className="rounded-r-full px-3 py-2 transition-colors hover:bg-yt-hover"
+                    >
+                      <AiOutlineDislike className="text-lg" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    className="flex items-center gap-1.5 rounded-full bg-yt-surface px-3.5 py-2 text-xs sm:text-sm font-semibold text-yt-black transition-colors hover:bg-yt-hover"
+                  >
+                    {copied ? (
+                      <>
+                        <AiOutlineCheck className="text-lg text-green-600" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <AiOutlineShareAlt className="text-lg" />
+                        <span>Share</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Video Description Box */}
+              <div
+                onClick={() => setShowFullDescription((prev) => !prev)}
+                className="mt-3 cursor-pointer rounded-xl bg-yt-surface p-3 text-sm text-yt-black transition-colors hover:bg-yt-hover/70"
+              >
+                <div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-yt-black">
+                  <span>{formatViews(video?.statistics?.viewCount)} views</span>
+                  <span>•</span>
+                  <span>
+                    {showFullDescription
+                      ? formatExactDate(video?.snippet?.publishedAt)
+                      : formatPublishedDate(video?.snippet?.publishedAt)}
+                  </span>
+                </div>
+
+                <p
+                  className={`whitespace-pre-line text-[13px] leading-relaxed text-zinc-800 ${
+                    showFullDescription ? "" : "line-clamp-3"
+                  }`}
+                >
+                  {video?.snippet?.description || "No description provided."}
+                </p>
+
+                <span className="mt-1.5 block text-xs font-semibold text-yt-black">
+                  {showFullDescription ? "Show less" : "...more"}
                 </span>
               </div>
-              <button className="ml-4 px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-medium text-sm rounded-full transition-colors">
-                Subscribe
-              </button>
             </div>
+          )}
 
-            {/* Action Buttons (Likes / Views) */}
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-full text-sm font-semibold text-slate-800 cursor-pointer transition-colors">
-                <AiOutlineLike className="text-lg" />
-                <span>
-                  {formatViews(
-                    video?.statistics?.likeCount ||
-                      video?.statistics?.viewCount
-                  )}{" "}
-                  Likes
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Video Description Box */}
-          <div
-            onClick={() => setShowFullDescription(!showFullDescription)}
-            className="mt-4 p-3 bg-slate-100 hover:bg-slate-200/80 rounded-xl cursor-pointer transition-all text-sm text-slate-800"
-          >
-            <div className="font-semibold text-xs text-slate-600 mb-1">
-              {formatViews(video?.statistics?.viewCount)} Views •{" "}
-              {formatPublishedDate(video?.snippet.publishedAt) ||
-                "Recently uploaded"}
-            </div>
-
-            <p
-              className={`whitespace-pre-line ${
-                showFullDescription ? "" : "line-clamp-3"
-              }`}
-            >
-              {video?.snippet.description || "No description provided."}
-            </p>
-
-            <span className="text-xs font-semibold text-slate-600 mt-2 block">
-              {showFullDescription ? "Show less" : "...more"}
-            </span>
-          </div>
-
-          {/* Comment Section (Now positioned strictly under the video player) */}
-          <div className="mt-6">
-            <CommentSection videoid={videoId || id} />
+          {/* Comments */}
+          <div className="mt-5 px-3 sm:px-0">
+            <CommentSection videoid={id} />
           </div>
         </div>
 
-        {/* Right Sidebar (Suggested / Related Videos) */}
-        <div className="w-full lg:w-[350px] xl:w-[400px] flex flex-col gap-3">
-          <SuggestedVideo videoid={videoId || id} />
+        {/* Right Sidebar (YouTube-style Recommendations) */}
+        <div className="w-full px-3 sm:px-0 lg:w-[360px] xl:w-[400px] lg:flex-shrink-0">
+          <SuggestedVideo
+            videoid={id}
+            currentChannelTitle={video?.snippet?.channelTitle}
+          />
         </div>
-
       </div>
-    </div>
+    </main>
   );
 };
- 
- export const formatViews = (views) => {
-    if (!views) return "0";
-    if (views >= 1000000) return `${(views / 1000000).toFixed(1)}M`;
-    if (views >= 1000) return `${(views / 1000).toFixed(1)}K`;
-    return views;
-  };
+
+const PlayingVideo = () => {
+  const { id } = useParams();
+  return <PlayingVideoView key={id} id={id} />;
+};
 
 export default PlayingVideo;

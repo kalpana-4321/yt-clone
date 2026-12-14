@@ -1,84 +1,134 @@
-import React from "react";
 import { Link } from "react-router-dom";
+import {
+  formatDuration,
+  formatPublishedDate,
+  formatViews,
+} from "../utils/formatters";
 
-const Videos = ({ loading, data, channelThumbnails }) => {
-  debugger
-   const getthumbnails=(channelId)=>{
-    const thumbnails=channelThumbnails[channelId] 
-    debugger
-    return thumbnails
-   }
+const Videos = ({ loading, data, channelThumbnails = {} }) => {
+  const getThumbnail = (channelId) => channelThumbnails[channelId] || "";
+
   return (
-    <div className="ml-[15%] px-5 pb-5 pt-[30px]">
-      {/* Loading */}
+    <div className="pt-3 pb-4">
+      {/* Skeleton Loading Grid */}
       {loading && (
-        <div className="flex justify-center py-10">
-          <p className="text-lg">Loading...</p>
+        <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div key={idx} className="flex flex-col gap-3 animate-pulse">
+              <div className="aspect-video w-full rounded-xl bg-zinc-200" />
+              <div className="flex gap-3">
+                <div className="h-9 w-9 flex-shrink-0 rounded-full bg-zinc-200" />
+                <div className="flex-1 space-y-2 py-0.5">
+                  <div className="h-4 w-full rounded bg-zinc-200" />
+                  <div className="h-4 w-3/4 rounded bg-zinc-200" />
+                  <div className="h-3 w-1/2 rounded bg-zinc-200" />
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
       {/* No Data */}
       {!loading && data?.length === 0 && (
-        <div className="flex justify-center py-10">
-          <p className="text-lg">No videos found.</p>
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <p className="text-base font-medium text-yt-black">No videos found.</p>
+          <p className="mt-1 text-sm text-yt-muted">
+            Try selecting a different category or refreshing.
+          </p>
         </div>
       )}
 
       {/* Video Grid */}
       {!loading && data?.length > 0 && (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 ">
-          {data.map((item, index) => {
-            const video = item;
+        <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {data.map((video, index) => {
+            const videoId =
+              typeof video?.id === "string"
+                ? video.id
+                : video?.id?.videoId || "";
+            if (!videoId) return null;
+
+            const channelId = video?.snippet?.channelId;
+            const channelAvatar = getThumbnail(channelId);
+            const thumbUrl =
+              video?.snippet?.thumbnails?.high?.url ||
+              video?.snippet?.thumbnails?.medium?.url ||
+              video?.snippet?.thumbnails?.default?.url;
+            const duration = video?.contentDetails?.duration;
 
             return (
-              <Link
-                to={`/video/${video?.id}`}
-                key={video?.id || index}
-                className="cursor-pointer"
+              <div
+                key={`${videoId}-${index}`}
+                className="group flex flex-col"
               >
                 {/* Thumbnail */}
-                <div className="relative overflow-hidden rounded-xl">
+                <Link
+                  to={`/video/${videoId}`}
+                  className="relative aspect-video w-full overflow-hidden rounded-xl bg-zinc-100"
+                >
                   <img
-                    src={video?.snippet.thumbnails?.high?.url}
-                    alt={video?.snippet.title}
-                    className="h-48 w-full object-cover transition-transform duration-300 hover:scale-105"
+                    src={thumbUrl}
+                    alt={video?.snippet?.title || "Video thumbnail"}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                   />
 
-                  {/* Video Duration */}
-                  <span className="absolute bottom-2 right-2 rounded bg-black px-2 py-1 text-xs font-semibold text-white">
-                    {formatDuration(video?.contentDetails.duration)}
-                  </span>
-                </div>
+                  {duration && (
+                    <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-xs font-semibold text-white">
+                      {formatDuration(duration)}
+                    </span>
+                  )}
+                </Link>
 
                 {/* Video Information */}
                 <div className="mt-3 flex gap-3">
-                  {/* Channel Avatar */}
-                  <img
-                    src={getthumbnails(video?.snippet.channelId)}
-                    alt={video?.author?.title}
-                    className="h-10 w-10 rounded-full object-cover"
-                  />
+                  {/* Channel Avatar -> Channel Page */}
+                  <Link
+                    to={channelId ? `/channel/${channelId}` : `/video/${videoId}`}
+                    className="flex-shrink-0"
+                  >
+                    {channelAvatar ? (
+                      <img
+                        src={channelAvatar}
+                        alt={video?.snippet?.channelTitle || "Channel"}
+                        loading="lazy"
+                        className="h-9 w-9 rounded-full object-cover bg-zinc-200 hover:opacity-90"
+                      />
+                    ) : (
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-200 text-xs font-semibold text-zinc-600">
+                        {video?.snippet?.channelTitle?.[0]?.toUpperCase() || "Y"}
+                      </div>
+                    )}
+                  </Link>
 
                   {/* Text */}
-                  <div className="flex-1">
-                    {/* Video Title */}
-                    <h2 className="line-clamp-2 text-base font-semibold leading-5">
-                      {video?.snippet.title}
-                    </h2>
+                  <div className="min-w-0 flex-1">
+                    <Link to={`/video/${videoId}`}>
+                      <h2 className="line-clamp-2 text-sm font-semibold leading-snug text-yt-black sm:text-[15px]">
+                        {video?.snippet?.title}
+                      </h2>
+                    </Link>
 
-                    {/* Channel Name */}
-                    <p className="mt-2 text-sm text-gray-600">
+                    <Link
+                      to={channelId ? `/channel/${channelId}` : `/video/${videoId}`}
+                      className="mt-1 block truncate text-xs text-yt-muted hover:text-yt-black sm:text-[13px]"
+                    >
                       {video?.snippet?.channelTitle}
-                    </p>
+                    </Link>
 
-                    {/* Views and Published Time */}
-                    <p className="text-sm text-gray-600">
-                      {formatViews(video?.statistics?.viewCount)} views •{" "}
-                      {formatPublishedDate(video?.snippet.publishedAt)}
-                    </p>
+                    <Link
+                      to={`/video/${videoId}`}
+                      className="block text-xs text-yt-muted sm:text-[13px]"
+                    >
+                      {formatViews(video?.statistics?.viewCount)} views
+                      {video?.snippet?.publishedAt
+                        ? ` • ${formatPublishedDate(video.snippet.publishedAt)}`
+                        : ""}
+                    </Link>
                   </div>
                 </div>
-              </Link>
+              </div>
             );
           })}
         </div>
@@ -86,61 +136,5 @@ const Videos = ({ loading, data, channelThumbnails }) => {
     </div>
   );
 };
-
-/* Format Video Duration */
- export function formatDuration(duration) {
-  if (!duration) return "0:00";
-
-  // Regex to extract Hours, Minutes, and Seconds from ISO 8601 duration
-  const regex = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/;
-  const matches = duration.match(regex);
-
-  if (!matches) return "0:00";
-
-  const hours = parseInt(matches[1] || 0, 10);
-  const minutes = parseInt(matches[2] || 0, 10);
-  const secs = parseInt(matches[3] || 0, 10);
-
-  if (hours > 0) {
-    return `${hours}:${String(minutes).padStart(2, "0")}:${String(
-      secs
-    ).padStart(2, "0")}`;
-  }
-
-  return `${minutes}:${String(secs).padStart(2, "0")}`;
-}
-
-
-
-/* Format Views */
-function formatViews(views) {
-  if (!views) return "0";
-
-  if (views >= 1000000) {
-    return `${(views / 1000000).toFixed(1)}M`;
-  }
-
-  if (views >= 1000) {
-    return `${(views / 1000).toFixed(1)}K`;
-  }
-
-  return views;
-}
-  
-  
-
-
-    export const formatPublishedDate = (isoString) => {
-
-  if (!isoString) return "";
-  const date = new Date(isoString);
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-};
-
-// Usage: formatPublishedDate(video?.snippet?.publishedAt) -> "Jul 28, 2026"
 
 export default Videos;
